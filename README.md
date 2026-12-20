@@ -2,6 +2,16 @@
 
 **[Orven’i tarayıcıda oyna](https://creamud.github.io/orven/)**
 
+## Oyun içinden
+
+| Whitefish — Trenin gelişi | Özel kompartıman |
+| :---: | :---: |
+| ![Whitefish istasyonuna yanaşan tren](screenshots/02-train-arrival.jpg) | ![Özel yataklı kompartıman](screenshots/03-private-room.jpg) |
+| **Pencereden manzara** | **Diğer yolcular** |
+| ![Göl ve dağ manzarası](screenshots/04-window-view.jpg) | ![Kompartımanındaki yolcu](screenshots/05-passenger.jpg) |
+| **Akşam yolculuğu** | **Vagon koridoru** |
+| ![Akşam saatlerinde tren yolculuğu](screenshots/06-evening.jpg) | ![Yataklı vagon koridoru](screenshots/07-corridor.jpg) |
+
 Birinci şahıs tren yolculuğu prototipi. Oyun bir masaüstü tarayıcısında, klavye ve fareyle çalışır. HTML dosyası 3D motoru ve oyunu içerir. WebGL 2 gerekir. İnternet veya ek bir sunucu gerekmez.
 
 ## Yolculuk
