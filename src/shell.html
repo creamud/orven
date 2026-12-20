@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Orven — Son Durak Seattle</title>
+<style>/*STYLE*/</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="train" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="16" rx="3"/><path d="M5 11h14M12 6v5M5 6h14M8 18l-3 4m11-4 3 4M7 20h10M9 14.5h.1m5.8 0h.1"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M12 22S4 14.6 4 9a8 8 0 1 1 16 0c0 5.6-8 13-8 13Zm0-16a3 3 0 1 0 .001 6A3 3 0 0 0 12 6Z"/></symbol>
+<symbol id="clockface" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="suitcase" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M9 7V4h6v3M7 7v14M17 7v14"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+<symbol id="shrink" viewBox="0 0 24 24"><path d="M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3"/></symbol>
+<symbol id="keyboard" viewBox="0 0 28 22"><rect x="1" y="2" width="26" height="18" rx="2"/><path d="M5 7h1m3 0h1m3 0h1m3 0h1m3 0h1M6 11h1m3 0h1m3 0h1m3 0h1m3 0h.5M9 15h10"/></symbol>
+<symbol id="play" viewBox="0 0 22 22"><path d="m5 2 14 9-14 9z" fill="currentColor"/></symbol>
+<symbol id="star" viewBox="0 0 32 36"><path d="M16 1C15 13 12 16 1 18q14 1 15 17c2-12 4-15 15-17C20 16 18 13 16 1Z" fill="#ffdd90" stroke="#2a1c2b" stroke-width="1.8"/></symbol>
+<symbol id="face" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#ffad5c"/><path d="M16 15v4m12-4v4M10 23c3 15 20 15 24 0"/></symbol>
+<symbol id="cross" viewBox="0 0 16 16"><path d="M3 3l10 10M3 13 13 3"/></symbol>
+<symbol id="pauseIcon" viewBox="0 0 20 20"><path d="M4 3h4v14H4zm8 0h4v14h-4z" fill="currentColor"/></symbol>
+<symbol id="ticketIcon" viewBox="0 0 24 24"><path d="M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4Z M15 5v2m0 4v2m0 4v2"/></symbol>
+<symbol id="poster" viewBox="0 0 420 100">
+ <path fill="#edb4c2" d="M0 0h420v100H0z" stroke="none"/>
+ <g fill="none" stroke="#291e2c" stroke-width="1.45">
+ <path fill="#ff643e" d="M59 106a97 97 0 0 1 194 0"/><path fill="#ff9e50" d="M71 106a85 85 0 0 1 170 0"/><path fill="#ffd98a" d="M83 106a73 73 0 0 1 146 0"/><path fill="#ffe4c8" d="M95 106a61 61 0 0 1 122 0"/><path fill="#edb4c2" d="M107 106a49 49 0 0 1 98 0"/>
+ <path fill="#ffedd5" d="M241 42q1-14 15-14c4-20 32-19 36-1q16-2 17 15zM21 33q2-10 13-10c5-16 24-14 26 1q11-1 12 9z"/>
+ <path fill="#db885f" d="M-5 80 34 50l32 23 26-10 22 21 60-9 23-15 42 19 33-22 18 10 55-33 79 56v15H-5Z"/>
+ <path fill="#663c4a" d="M-8 85Q30 62 89 76T184 82Q245 61 299 77T425 68v35H-8Z"/>
+ <path fill="#271d2d" d="M0 91h420v12H0z"/>
+ <g fill="#ffe1b0"><path d="M97 68h69v19H97zM169 68h69v19h-69zM241 68h65l18 12v7h-83z"/></g>
+ <path d="M97 82h227" stroke="#f55935" stroke-width="4"/>
+ <path stroke="#271d2d" stroke-width="6" stroke-dasharray="8 5" d="M103 75h59m13 0h59m13 0h57"/>
+ <path d="M301 70h5l10 7h-15z" fill="#291e2c"/>
+ <path d="M103 89h9m40 0h9m13 0h9m40 0h9m15 0h9m48 0h9" stroke-width="5"/>
+ <path fill="#fcea9c" d="M377 8q1 10 10 11-9 1-10 11-1-10-10-11 9-1 10-11ZM210 8q1 6 6 7-5 1-6 7-1-6-6-7 5-1 6-7Z"/>
+ </g>
+</symbol>
+</defs></svg>
+<div id="screen"></div><div id="grade"></div>
+<div id="title">
+ <button id="fullView" aria-label="Tam ekrana geç" title="Tam ekrana geç"><svg><use href="#expand"/></svg></button>
+ <div class="launch">
+  <svg class="twinkle one"><use href="#star"/></svg><svg class="twinkle two"><use href="#star"/></svg>
+  <button id="start"><svg><use href="#play"/></svg>Yolculuğa başla</button>
+  <button id="guide" title="Kontroller" aria-label="Kontroller"><svg><use href="#keyboard"/></svg></button>
+ </div>
+</div>
+<div id="hud" hidden>
+ <div id="mission" class="plate"><svg><use href="#train"/></svg><div><b id="objective"></b><div id="detail"></div></div></div>
+ <div id="right"><div id="carrying" class="plate" hidden><svg><use href="#suitcase"/></svg><span id="bagNum"></span></div><div id="watch" class="plate"><svg><use href="#clockface"/></svg><span id="time"></span></div></div>
+ <div id="location" hidden><div class="band"></div><div><span id="region"></span><strong id="place"></strong></div><svg><use href="#pin"/></svg></div>
+ <div id="dot"></div>
+ <div id="contextKeys" role="status" hidden></div>
+ <div id="marker" hidden><svg><use href="#pin"/></svg><span id="label"></span></div>
+ <div id="subtitle" hidden></div>
+</div>
+<div id="shade" hidden><time id="sleepTime"></time></div>
+<div id="overlay" hidden><section id="paper" role="dialog" aria-modal="true" aria-labelledby="caption"></section></div>
+<div id="viewNotice" role="status" hidden></div>
+<div id="loading"><div>İstasyon hazırlanıyor<div class="meter"></div></div></div>
+<div id="grain"></div>
+<noscript>Oyun için JavaScript'i etkinleştir.</noscript>
+<script>
+window.addEventListener('error',ev=>{let l=document.getElementById('loading');l.hidden=false;l.innerText='Oyun başlatılamadı. WebGL 2 destekli güncel bir tarayıcıda aç.\n'+ev.message+' '+ev.lineno})
+</script>
+<script type="module">
+/*PROGRAM*/
+</script></body></html>
