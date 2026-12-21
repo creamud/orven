@@ -115,6 +115,12 @@ kbd{display:inline-block;font:600 12px var(--mono);text-align:center;min-width:2
 }
 @media(max-width:540px){.launch{gap:10px}#start{font-size:20px;padding:0 15px}.twinkle{display:none}.row>span{font-size:14px}}
 @media(prefers-reduced-motion:reduce){button,#paper,.meter{transition:none;animation:none}}
+#conversation{position:fixed;bottom:5%;left:50%;transform:translateX(-50%);width:min(585px,91vw);background:var(--paper);border:var(--rule);box-shadow:var(--depth);border-radius:12px 12px 12px 2px;padding:18px 22px 16px;pointer-events:none}
+#speaker{position:absolute;top:-16px;left:17px;border:var(--rule);background:var(--yellow);padding:5px 14px;border-radius:5px;font:700 14px var(--letter)}
+#words{margin:5px 0 0;font:500 clamp(16px,2.2vh,20px)/1.4 "Avenir Next","Trebuchet MS",sans-serif}
+#nextLine{margin-top:8px;text-align:right;font-size:14px}
+#nextLine kbd{background:var(--yellow);margin-right:7px}
+#blackout{position:fixed;inset:0;background:#000;opacity:0}
 </style></head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -167,10 +173,11 @@ kbd{display:inline-block;font:600 12px var(--mono);text-align:center;min-width:2
  <div id="subtitle" hidden></div>
 </div>
 <div id="shade" hidden><time id="sleepTime"></time></div>
+<div id="conversation" role="status" hidden><b id="speaker"></b><p id="words"></p><div id="nextLine"><kbd>E</kbd>Devam et</div></div>
 <div id="overlay" hidden><section id="paper" role="dialog" aria-modal="true" aria-labelledby="caption"></section></div>
 <div id="viewNotice" role="status" hidden></div>
 <div id="loading"><div>İstasyon hazırlanıyor<div class="meter"></div></div></div>
-<div id="grain"></div>
+<div id="grain"></div><div id="blackout" hidden></div>
 <noscript>Oyun için JavaScript'i etkinleştir.</noscript>
 <script>
 window.addEventListener('error',ev=>{let l=document.getElementById('loading');l.hidden=false;l.innerText='Oyun başlatılamadı. WebGL 2 destekli güncel bir tarayıcıda aç.\n'+ev.message+' '+ev.lineno})
@@ -55782,9 +55789,16 @@ function postcard(){
  })})
 }
 const poster=postcard()
+function resetRoom(r){
+ Object.assign(r,{open:false,fraction:0,drawn:false,closed:0,lamp:true,locked:0,knocks:0,
+  anger:0,visits:0,invited:0,closeAt:0,knockAfter:0,since:0,warned:0,spoken:false,
+  apologized:false,insults:0,nextLine:0,lastRude:false,friendly:false,report:0,remove:0})
+ if(r.person)Object.assign(r.person,{talking:0,gesture:0,attention:0})
+}
 function makeRoom(i){
  let z=2.5+i*3.59,g=group(train,0,0,z),own=i===1
- let r={z,i,own,door:group(train,.573,0,z),open:false,fraction:0,locked:0,knocks:0,anger:0,visits:0,invited:0,lamp:true,curtains:[],closed:0}
+ let r={z,i,own,door:group(train,.573,0,z),curtains:[]}
+ resetRoom(r)
  rooms.push(r);r.door.focus={kind:'door',room:r}
  for(let k of [-1,1]){
   box(g,wood,.566,1.203,k*1.132,k<0?.039:.113,2.418,1.324)
@@ -55900,6 +55914,10 @@ function advanceDoors(dt){
  light.intensity=nearby.lamp?2.4+night*1.42:.15
  lamps[1].position.set(.724,2.215,player.z+train.position.z+.18)
  lamps[1].intensity=inside?2.2+night*1.14:.1
+ if(arrived&&!inside){
+  light.position.set(familyX-1.44,2.47,routeLength+familyZ-.61);light.intensity=7
+  lamps[1].position.set(familyX+.65,2.95,routeLength+familyZ+.93);lamps[1].intensity=5
+ }
 }
 
 // Each model is transferred from the station to the passenger's private room.
@@ -55931,20 +55949,36 @@ function vintageCase(b,index){
 }
 luggage.forEach(vintageCase)
 const bagCount=()=>luggage.filter(b=>b.taken).length
-let stowed=false,bagTime=0
+const onRack=()=>luggage.findLast(b=>b.onRack)
+let bagTime=0
+function resetBags(){
+ for(const b of luggage){
+  b.onRack=false;b.taken=false
+  scene.add(b.model);b.model.position.set(b.x,.008,b.z)
+  b.model.scale.setScalar(b.size);b.model.rotation.set(0,b.angle,0)
+  b.model.visible=b.shadow.visible=true
+ }
+}
 function nearestBag(){
  return luggage.filter(b=>!b.taken).sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z))[0]
 }
 function takeBag(b){
- if(!b||inside||b.taken||Math.hypot(b.x-player.x,b.z-player.z)>2.16)return
+ if(!b||b.taken)return
+ if(inside){
+  if(!arrived||roomNow!==home||!b.onRack)return
+  if(seated)stand()
+  b.onRack=false
+ }else if(arrived||Math.hypot(b.x-player.x,b.z-player.z)>2.16)return
+ b.liftY=b.model.position.y;b.liftScale=b.model.scale.x
  b.taken=true;b.lift=elapsed;b.shadow.visible=false
  note(720,274,.18,.16,0,'noise');note(151,98,.15,.19,.055,'triangle')
  note(bagCount()===2?783:587,bagCount()===2?783:587,.06,.41,.095)
 }
 function stowBags(){
- if(!inside||roomNow!==home||bagCount()!==2||stowed)return
- stowed=true;bagTime=elapsed
+ if(!inside||roomNow!==home||bagCount()!==2||arrived)return
+ bagTime=elapsed
  luggage.forEach((b,i)=>{
+  b.taken=false;b.onRack=true
   train.add(b.model);b.model.visible=true;b.model.rotation.set(0,0,0)
   b.model.scale.setScalar(.86*b.size)
   b.model.position.set(.076,.53,home.z-1.436+i*.359)
@@ -55954,22 +55988,21 @@ function stowBags(){
 }
 function handleLuggage(){
  for(let [i,b] of luggage.entries()){
-  if(!b.taken)continue
-  if(stowed){
+  if(b.onRack){
    const t=ease(.179*i,.32+.179*i,elapsed-bagTime)
    b.model.position.y=.331+.20*(1-t);b.shadow.visible=t>.9
-  }else{
+  }else if(b.taken&&b.model.visible){
    let t=clamp((elapsed-b.lift)/.36)
    b.model.visible=t<1
-   b.model.position.y=.008+smooth(t)*.634
+   b.model.position.y=b.liftY+smooth(t)*.634
    b.model.rotation.z=(i?.15:-.13)*t
-   b.model.scale.setScalar(b.size*(1-ease(.52,1,t)))
+   b.model.scale.setScalar(b.liftScale*(1-ease(.52,1,t)))
   }
  }
 }
 function bagsUI(){
  const count=bagCount()
- $('carrying').hidden=phase==='complete'||stowed||!count
+ $('carrying').hidden=!count
  $('bagNum').textContent=count+' / 2'
 }
 
@@ -56200,7 +56233,7 @@ function soundTick(){
  rumble.g.setTargetAtTime((.063+f*.83)*v,now,.17);air.g.setTargetAtTime((inside?.026+.098*f:.079)*v,now,.18)
  motor.g.setTargetAtTime((f*.092+(inside?.019:0))*v,now,.17);motor.source.frequency.setTargetAtTime(42+f*12,now,.25)
  whine.source.frequency.setTargetAtTime(93+f*120,now,.3);whine.g.setTargetAtTime(.017*f*v,now,.38)
- if(!inside&&elapsed>nextBird){nextBird=elapsed+rnd(3,7);for(let j=0;j<3;j++)note(rnd(2300,3570),rnd(3600,4750),.019,.224,j*.179)}
+ if(!inside&&!arrived&&elapsed>nextBird){nextBird=elapsed+rnd(3,7);for(let j=0;j<3;j++)note(rnd(2300,3570),rnd(3600,4750),.019,.224,j*.179)}
  if(inside&&speed>2&&!sleeping&&Math.floor(distance/18)!==lastTie){
   lastTie=Math.floor(distance/18)
   for(let t of [0,2.6/speed]){
@@ -56212,7 +56245,8 @@ function soundTick(){
 let phase='wait',phaseTime=0,stop=0,inside=false,roomNow=null,seated=false,sleeping=false,nap=0,arrived=false
 let intro=true,pause='',lastSubtitle=0,sway=true,quietHUD=false,stepDistance=0,walkAmount=0,entrySlide=0
 let actions={},keys=new Set()
-let player={x:3.66,z:5.84,y:1.622,yaw:.234,pitch:.054}
+const startPose={x:3.66,z:5.84,y:1.622,yaw:.234,pitch:.054}
+let player={...startPose}
 const waitTime=18,arrivalTime=13,legTime=104,restTime=14,accel=14
 const minutes=()=>stop===terminus?stops[stop].minute:mix(stops[stop].minute,dest().minute,clamp((distance-stops[stop].at)/(dest().at-stops[stop].at)))
 const clock=()=>pad(minutes()/60)+'.'+pad(minutes()%60)
@@ -56302,8 +56336,8 @@ function journey(dt){
   if(old<restTime-2&&phaseTime>=restTime-2&&!sleeping)chime()
   if(phaseTime>=restTime)startLeg()
  }
- if(inside||phase==='board'||phase==='complete')train.position.z=distance
- let doorOpen=phase==='board'||phase==='dispatch'&&phaseTime<3||phase==='end'||phase==='complete'
+ if(inside||phase==='board'||arrived)train.position.z=distance
+ let doorOpen=phase==='board'||phase==='dispatch'&&phaseTime<3||arrived
  entrySlide=damp(entrySlide,doorOpen?1:0,5.55,dt);entry.position.z=entrySlide*1.129
  if(elapsed>lastSubtitle)$('subtitle').hidden=true
 }
@@ -56324,7 +56358,7 @@ function sleep(){
 function wake(){
  sleeping=false;$('shade').hidden=true;stand()
  player.yaw=1.975;player.pitch=-.091
- subtitle('Kompartıman 02',arrived?'Seattle’a vardın. İstediğin zaman inebilirsin.':'Uyandın. Seattle’a az kaldı.',4)
+ subtitle('Kompartıman 02',arrived?'Seattle’a vardın. Bavullarını alıp ön kapıdan in.':'Uyandın. Seattle’a az kaldı.',4)
 }
 let sleepFrom=0,sleepUntil=0
 function showSleepTime(min){
@@ -56357,10 +56391,10 @@ function door(r){
  if(!r.own&&r.open&&r.person){r.person.attention=elapsed+3.7;if(r.invited<=elapsed)reply(r,r.visits?'Yine mi?':'Efendim? Yanlış kapı olabilir mi?',2.4)}
 }
 function disembark(){
- if(!arrived||!inside)return
+ if(!arrived||!inside||bagCount()!==2)return
  inside=false;roomNow=null;seated=false
- player.x=2.667;player.z=1.94;player.yaw=-.615;player.pitch=.081;keys.clear()
- change('complete');chime();subtitle('Seattle  /  Washington','Son durağa ulaştın. Yolculuk tamamlandı.',5.5)
+ player.x=2.667;player.z=familyZ;player.yaw=-PI/2;player.pitch=-.156;keys.clear()
+ change('reunion');chime();subtitle('Çocuğun','İşte geldi! Buradayız, buradayız!',3)
 }
 function updateRoom(){
  let r=player.x<.549&&player.z>.77?nearest():null
@@ -56371,8 +56405,9 @@ function updateRoom(){
 function canMove(x,z){
  if(!inside){
   if(x<2.076||x>7.655||z< -37||z>37)return false
-  if(phase!=='complete'&&luggage.some(b=>!b.taken&&Math.abs(x-b.x)<.465&&Math.abs(z-b.z)<.356))return false
-  return !stationSolids[phase==='complete'?terminus:0].some(([a,b,c,d])=>x>a-.156&&x<b+.156&&z>c-.156&&z<d+.156)
+  if(arrived&&family.some(a=>Math.hypot(x-a.root.position.x,z-a.root.position.z)<.47))return false
+  if(!arrived&&luggage.some(b=>!b.taken&&Math.abs(x-b.x)<.465&&Math.abs(z-b.z)<.356))return false
+  return !stationSolids[arrived?terminus:0].some(([a,b,c,d])=>x>a-.156&&x<b+.156&&z>c-.156&&z<d+.156)
  }
  if(z<-.414||z>18.311||x< -1.272||x>1.292)return false
  if(z<.502)return true
@@ -56411,9 +56446,9 @@ function view(dt){
  let roll=trainMotion*(.0028*Math.sin(elapsed*2.88)+.0012*Math.cos(distance*.421))
  let swayX=.012*Math.sin(elapsed*3.27)*trainMotion
  let bounce=.004*Math.sin(distance*.577)*trainMotion+.02*Math.sin(2*cycle)*walking
- camera.position.set(p.x+swayX,p.y+bounce+.0028*Math.sin(elapsed*1.93),p.z+(inside?train.position.z:phase==='complete'?routeLength:0))
+ camera.position.set(p.x+swayX,p.y+bounce+.0028*Math.sin(elapsed*1.93),p.z+(inside?train.position.z:arrived?routeLength:0))
  camera.rotation.set(p.pitch+roll*.54,p.yaw,roll+.008*walking*Math.sin(cycle),'YXZ')
- let fov=keys.has('KeyZ')?44:seated?73:69
+ let fov=inConversation()?clamp(72/camera.aspect,47,94):keys.has('KeyZ')?44:seated?73:69
  let v=damp(camera.fov,fov,8,dt)
  if(Math.abs(v-camera.fov)>.001){camera.fov=v;camera.updateProjectionMatrix()}
  camera.updateMatrixWorld()
@@ -56434,12 +56469,15 @@ function marker(x,y,z,label){
 function updateUI(){
  let task='',detail='',p=player
  actions={};$('marker').hidden=true
- $('hud').hidden=intro||!!pause||sleeping||quietHUD
- if(intro||pause||sleeping){aimed=null;showKeys();return}
+ const inactive=intro||!!pause||sleeping||inConversation()
+ $('hud').hidden=inactive||quietHUD
+ if(inactive){aimed=null;showKeys();return}
  bagsUI();bindFocus()
  if(!inside){
-  if(phase==='complete'){
-   task='Seattle, WA';detail='Yolculuk tamamlandı  ·  '+clock()
+  if(arrived){
+   task='Ailenle buluş';detail='Seattle  ·  Peron 1'
+   const d=Math.hypot(p.x-familyX,p.z-familyZ)
+   if(!aimed)marker(familyX,1.96,routeLength+familyZ,d>2.35?'Ailen  ·  '+Math.ceil(d)+' m':'Eşine veya çocuğuna bak')
   }else if(bagCount()<2){
    let b=nearestBag(),meters=Math.hypot(p.x-b.x,p.z-b.z)
    task=bagCount()?'İkinci bavulu al':'Bavullarını al'
@@ -56457,11 +56495,18 @@ function updateUI(){
   let next=dest(),here=roomNow
   task=arrived?'Seattle’da trenden in':phase==='stop'?stops[stop].name+' istasyonu':'Sonraki durak  ·  '+next.name
   detail=arrived?'Girişe dön ve açık kapıya bak':phase==='stop'?'Kalkış  '+countdown(restTime-phaseTime):'Seattle yönü  ·  '+next.time+'  varış'
-  if(arrived&&!here&&aimed?.kind!=='threshold'){
+  if(arrived&&onRack()){
+   task=bagCount()?'Son bavulunu al':'Bavullarını al'
+   detail=here===home?'Koltuğun yanındaki rafa bak':'Bavulların 02 numaralı odada'
+   if(here===home){
+    const pos=onRack().model.position
+    if(!actions.E)marker(pos.x,1.1,train.position.z+pos.z,'Bavul')
+   }else marker(.795,1.65,home.z+train.position.z,'ODA 02')
+  }else if(arrived&&aimed?.kind!=='threshold'){
    if(p.z>1.58)marker(1.107,1.58,train.position.z,'ÇIKIŞ')
    else marker(1.622,1.62,train.position.z,'ÇIKIŞ')
   }
-  if(!stowed&&!arrived){
+  if(!onRack()&&!arrived){
    task=here===home?'Bavullarını bırak':'Bavullarını 02’ye götür'
    detail=here===home?'Koltuğa veya yanındaki rafa bak':'Yataklı vagon 04  ·  Özel oda'
    if(!here&&!aimed&&Math.abs(p.z-home.z)>.94)marker(.795,1.65,home.z+train.position.z,'ODA 02')
@@ -56473,16 +56518,154 @@ function updateUI(){
  $('time').textContent=clock()
 }
 
+// The station group already carries the Seattle world offset.
+const familyX=5.45,familyZ=2.96
+function greeter(child){
+ const root=group(stationGroups[terminus],familyX-(child?.13:0),0,familyZ+(child?.39:-.39))
+ root.focus={kind:'family'}
+ root.rotation.y=-PI/2
+ root.scale.setScalar(child?.69:1)
+ const skin=child?0xe7ab80:0xd89772,hair=0x402524,coat=child?0xe4972d:0x27716a
+ const wool=child?0x267074:0xbb4433,hem=child?0xf2d89b:0xf8ae73
+ const body=group(root,0,.78,0),head=group(body,0,.73,.016),eyes=[]
+ head.scale.setScalar(child?1.22:1)
+ shade(root,0,.014,0,1.03,.63)
+ for(let s of [-1,1]){
+  const footX=s*.125
+  rod(root,0x36354a,[footX,.112,0],[s*.106,.853,0],.078,12,1.27)
+  bevel(root,0x522c25,footX,.099,.038,.18,.17,.295,.045)
+  bevel(root,0x281c23,footX,.039,.04,.185,.056,.3,.019)
+ }
+ let jacket=cyl(body,coat,0,.245,0,.258,.604,20,.82);jacket.scale.z=.163
+ oval(body,coat,0,.502,0,.251,.097,.137)
+ oval(body,wool,0,.558,0,.193,.086,.16)
+ bevel(body,wool,-.094,.41,.146,.112,.32,.051,.017).rotation.z=-.13
+ for(let y of [.275,.308])box(body,hem,-.11,y,.173,.111,.012,.009)
+ for(let j=0;j<4;j++)oval(body,brass,.037,.042+j*.128,.159-j*.007,.018,.018,.012)
+ let waveArm
+ for(let s of [-1,1]){
+  const arm=group(body,s*.212,.469,0)
+  oval(arm,coat,0,0,0,.089,.09,.092)
+  rod(arm,coat,[0,0,0],[s*.089,-.298,.026],.089,12,.86)
+  const fore=group(arm,s*.089,-.296,.026)
+  oval(fore,coat,0,0,0,.079,.079,.079)
+  rod(fore,coat,[0,0,0],[s*.016,-.255,.055],.077,12,.83)
+  oval(fore,skin,s*.016,-.302,.07,.057,.093,.051)
+  oval(fore,skin,-s*.032,-.285,.103,.028,.045,.025)
+  if(s===(child?1:-1)){waveArm={arm,fore,s}}
+  bake(arm);bake(fore)
+ }
+ oval(head,skin,0,.036,0,.144,.175,.149,24)
+ oval(head,hair,0,.128,-.044,.163,.125,.151,20)
+ oval(head,hair,0,.057,-.09,.156,.17,.094)
+ if(child){
+  oval(head,wool,0,.18,-.018,.173,.138,.177,20)
+  cyl(head,wool,0,.133,-.012,.176,.066,24)
+  cyl(head,hem,0,.141,-.012,.178,.014,24)
+  oval(head,hem,0,.329,-.02,.054,.052,.054)
+ }else{
+  oval(head,hair,0,.207,-.141,.103,.095,.097)
+  oval(head,hair,-.053,.161,.079,.111,.051,.066).rotation.z=.39
+ }
+ for(let s of [-1,1]){
+  oval(head,skin,s*.138,.016,0,.025,.042,.028)
+  oval(head,hair,s*.133,.092,-.008,.028,child?.058:.103,.087)
+  if(!child)oval(head,brass,s*.149,-.02,.018,.013,.019,.013)
+  const eye=group(head,s*.056,.039,.136)
+  oval(eye,0xffecd4,0,0,0,.025,.014,.008)
+  oval(eye,0x33232a,0,.001,.006,.013,.014,.007)
+  oval(eye,white,.004,.005,.013,.004,.004,.002)
+  eyes.push(eye);bake(eye)
+  oval(head,hair,s*.058,.076,.131,.032,.007,.009).rotation.z=-s*.095
+  oval(head,0xd88164,s*.084,-.004,.114,.027,.013,.007).rotation.y=s*.58
+  rod(head,0x8a3831,[0,-.053,.132],[s*.04,-.039,.13],.005)
+ }
+ oval(head,skin,0,.009,.147,.02,.026,.019)
+ const mouth=oval(head,0x802f2d,0,-.05,.133,.027,.005,.005)
+ mouth.userData.live=true
+ bake(head);bake(body);bake(root)
+ return {child,root,body,head,eyes,mouth,...waveArm}
+}
+const family=[greeter(false),greeter(true)]
+const conversation=[
+ ['Çocuğun','Seni ilk ben gördüm! Turuncu bavulundan tanıdım.'],
+ ['Sen','Ben de bir baktım, küçücük bir el bana el sallıyor. Gelin bakayım, ikinizi de çok özledim.'],
+ ['Eşin','Biz de seni çok özledik. Yarım saattir her gelen trene el sallıyoruz.'],
+ ['Çocuğun','Ya sen öbür trende olsaydın?'],
+ ['Sen','İyi ki hepsine el salladın o zaman. Peki, ben yokken neler yaptınız?'],
+ ['Çocuğun','Salona tren yolu yaptık. Koltukların altı tünel oldu!'],
+ ['Eşin','Mutfak da son durak. Bütün hafta kahvaltıya biletle gittim.'],
+ ['Sen','O zaman yarın kahvaltıyı ben hazırlayayım. Bana da bir bilet kaldı mı?'],
+ ['Çocuğun','Seninki cebimde. Ama bu sefer ben sürüyorum!'],
+ ['Eşin','Hoş geldin sevgilim. Hadi, eve gidelim.'],
+ ['Sen','Hoş buldum. Ver elini makinist, bizi eve götür.']
+]
+const inConversation=()=>phase==='dialogue'||phase==='fade'
+let line=0,lineTime=0
+function showLine(){
+ const [who,words]=conversation[line]
+ lineTime=0
+ $('speaker').textContent=who
+ $('words').textContent=words
+ $('nextLine').hidden=line===conversation.length-1
+}
+function beginConversation(){
+ if(phase!=='reunion')return
+ change('dialogue');keys.clear();dragging=false
+ // Compose a two-shot with the same view from either interaction target.
+ if(player.x<familyX-.35)glide('family',.75)
+ Object.assign(player,{x:familyX-1.78,z:familyZ,yaw:-PI/2,pitch:-.28})
+ line=0;showLine();$('conversation').hidden=false
+ if(spoken)window.speechSynthesis?.cancel()
+}
+function advanceLine(){
+ if(phase!=='dialogue'||lineTime<.3||line>=conversation.length-1)return
+ line++;showLine()
+}
+function familyTick(dt){
+ if(!arrived)return
+ const talking=inConversation()
+ if(talking)lineTime+=dt
+ if(phase==='dialogue'&&line===conversation.length-1&&lineTime>=4){
+  change('fade');$('conversation').hidden=true
+  $('blackout').hidden=false
+  for(const [i,hz] of [330,494,587,659].entries())note(hz,hz,.055,2.3,i*.22,'sine',.09)
+ }
+ if(phase==='fade'){
+  let opacity=ease(.2,3.6,phaseTime)
+  $('blackout').style.opacity=opacity
+  if(master)master.gain.value=muted?0:.46*(1-opacity)
+  if(phaseTime>=4.1){returnToTitle();return}
+ }
+ for(const a of family){
+  const {root,child,body,head,arm,fore,s}=a,t=elapsed+(child?1.2:0)
+  const dx=player.x-root.position.x,dz=player.z-root.position.z
+  const yaw=inside?-PI/2:Math.atan2(dx,dz),delta=yaw-root.rotation.y
+  root.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*clamp(dt*6)
+  const [speaker,words]=conversation[line]
+  const speaking=phase==='dialogue'&&speaker===(child?'Çocuğun':'Eşin')&&lineTime<words.length*.05+.55
+  head.rotation.x=-(child?.31:.035)+(speaking?.055:.019)*Math.sin(t*(speaking?7:2))
+  head.rotation.z=(child?.068:.036)*Math.cos(1.57*t)
+  body.position.y=.78+.008*Math.sin(t*2.7)
+  a.mouth.scale.y=speaking?.008+.014*Math.abs(Math.sin(t*15)):.004
+  for(const eye of a.eyes)eye.scale.y=t%3.6<.125?.08:1
+  const wave=!inside&&!talking&&(child||phaseTime%6<2.8)
+  arm.rotation.z=damp(arm.rotation.z,wave?s*1.22:s*.055,6,dt)
+  fore.rotation.z=damp(fore.rotation.z,wave?s*(1.58+.36*Math.sin(t*(child?9:6))):0,6,dt)
+  fore.rotation.x=damp(fore.rotation.x,wave?-.38:speaking?-.92:-.1,5,dt)
+ }
+}
+
 // The same nearest visible surface drives both the reticle and the key press.
 const picker=new T.Raycaster(), center=new T.Vector2(), contacts=[]
 const entrancePanel=new T.Mesh(new T.PlaneGeometry(.96,2.16),flat(0xffffff,{side:T.DoubleSide}))
 entrancePanel.rotation.y=PI/2
 entrancePanel.focus={kind:'threshold'}
-const reach={lamp:1.88,curtain:2.02,bed:2.14,seat:2.06,bag:2.53,rack:2.2,person:2.12,door:1.58,screen:2.15,threshold:2.3}
+const reach={family:2.35,lamp:1.88,curtain:2.02,bed:2.14,seat:2.06,bag:2.53,rack:2.2,person:2.12,door:1.58,screen:2.15,threshold:2.3}
 let aimed=null
 function nearestSurface(){
- if(intro||pause||sleeping||crossing||phase==='complete')return null
- if(!inside&&bagCount()===2&&phase!=='board')return null
+ if(intro||pause||sleeping||crossing||inConversation())return null
+ if(!inside&&!arrived&&bagCount()===2&&phase!=='board')return null
  picker.setFromCamera(center,camera);picker.near=.032;picker.far=2.54
  contacts.length=0
  const check=o=>{
@@ -56498,7 +56681,7 @@ function nearestSurface(){
  if(inside||phase==='board')trace(train)
  if(!inside){
   for(const bag of luggage)if(!bag.taken)trace(bag.model)
-  trace(stationGroups[0])
+  trace(stationGroups[arrived?terminus:0])
  }
  if((phase==='board'||phase==='end')&&entrySlide>.94){
   entrancePanel.position.set(1.63,1.095,train.position.z+.016)
@@ -56512,12 +56695,15 @@ function nearestSurface(){
  const hit=o?.focus
  if(!hit||first.distance>reach[hit.kind])return null
  if(hit.kind==='threshold')return (inside?arrived&&!roomNow:bagCount()===2)?hit:null
+ if(!inside&&arrived)return hit.kind==='family'?hit:null
+ if(inside&&hit.kind==='bag')return arrived&&roomNow===home&&hit.bag.onRack?hit:null
  if(!inside)return hit.kind==='bag'&&!hit.bag.taken&&Math.hypot(hit.bag.x-player.x,hit.bag.z-player.z)<=2.16?hit:null
  if(hit.kind==='screen')return hit
  if(hit.kind==='door')return (!roomNow||roomNow===hit.room)&&!seated?hit:null
  if(!roomNow||hit.room!==roomNow)return null
  if(hit.kind==='person')return hit
- if(!roomNow.own||hit.kind==='rack'&&stowed)return null
+ if(!roomNow.own)return null
+ if(hit.kind==='rack'&&arrived!==!!onRack())return null
  return hit
 }
 // Only bindings from the current ray hit may produce a keycap.
@@ -56556,19 +56742,26 @@ function bindFocus(){
   break
  case 'seat':
   if(seated)bind('E','Ayağa kalk',stand)
-  else if(stowed)bind('E','Otur',sit)
+  else if(arrived||onRack())bind('E','Otur',sit)
   else bind('E','Bavulları bırak',stowBags)
   break
- case 'rack':bind('E','Bavulları bırak',stowBags);break
+ case 'rack':
+  if(arrived)bind('E','Bavulu al',()=>takeBag(onRack()))
+  else bind('E','Bavulları bırak',stowBags)
+  break
  case 'bed':
-  if(stowed)bind('E',minutes()<1150?'Uyku saatini öğren':arrived?'Kestir':'Seattle’a kadar uyu',sleep)
+  if(!arrived&&onRack())bind('E',minutes()<1150?'Uyku saatini öğren':'Seattle’a kadar uyu',sleep)
   break
  case 'screen':bind('E','Durakları incele',()=>openMenu('ticket'));break
  case 'bag':{
   const target=aimed.bag
   bind('E','Bavulu al',()=>takeBag(target));break
  }
- case 'threshold':bind('E',inside?'Trenden in':'Trene bin',inside?disembark:boardTrain);break
+ case 'threshold':
+  if(inside&&onRack())bind('E','Bavulların 02’de',()=>subtitle('Oda 02','Önce koltuğun yanındaki raftan bavullarını al.'))
+  else bind('E',inside?'Trenden in':'Trene bin',inside?disembark:boardTrain)
+  break
+ case 'family':bind('E','Ailenle konuş',beginConversation);break
  case 'person':
   bind('E','Konuş',()=>answer(r,false))
   bind('Q','Hakaret et',()=>answer(r,true))
@@ -56692,11 +56885,14 @@ function option(label,on,func,values=['Kapalı','Açık']){
  sync()
 }
 function resume(){
+ $('conversation').hidden=phase!=='dialogue'
  pause='';$('overlay').hidden=true;keys.clear()
  if(!intro){lockMouse();audioStart();updateUI()}
 }
 let parentWindow=''
 function openMenu(which){
+ if(phase==='fade')return
+ $('conversation').hidden=true
  if(which==='guide'||which==='restart')parentWindow=pause
  pause=which;fullOption=null;showKeys();keys.clear();dragging=false;unlockMouse()
  audio?.suspend().catch(()=>{})
@@ -56715,13 +56911,13 @@ function openMenu(which){
   menuButton('Bileti kapat',resume);menuButton('Kontroller',()=>openMenu('guide'),true)
  }else if(which==='guide'){
   let rows=[['W A S D  ·  Shift','Yürü, koltuktan kalk  ·  Hızlan'],['Fare veya yön tuşları','Nişangâhı nesneye çevir'],['R','Baktığın kapıyı aç veya kapat'],['E','Bavul, koltuk, yatak, perde, lamba ve ekran'],['E','Trene bin, in veya komşunun kapısını çal'],['E  ·  Q','Yolcuyla konuş  ·  Hakaret et'],['Z  ·  H','Yakınlaştır  ·  Bilgileri gizle'],['T  ·  P','Bilet  ·  Duraklat']]
-  show('keyboard','Kontroller',rows.map(([k,v])=>'<div class="row"><kbd>'+k+'</kbd><span>'+v+'</span></div>').join('')+'<p>Bir nesneye yaklaşıp baktığında nokta sarıya döner ve kullanabileceğin tuşlar görünür. Açık kapıyı kapatmak için yana kayan kanada bak. Odaya yürüyerek girip çık. Bavulları 02’de koltuğun yanına bırak. Saat 19.10’dan sonra yatağa bakarak uyuyabilirsin.</p><p>Fare serbest kalırsa sürükleyerek etrafına bakabilirsin.</p>')
+  show('keyboard','Kontroller',rows.map(([k,v])=>'<div class="row"><kbd>'+k+'</kbd><span>'+v+'</span></div>').join('')+'<p>Bir nesneye yaklaşıp baktığında nokta sarıya döner ve kullanabileceğin tuşlar görünür. Açık kapıyı kapatmak için yana kayan kanada bak. Odaya yürüyerek girip çık. Bavulları 02’de koltuğun yanına bırak. Saat 19.10’dan sonra yatağa bakarak uyuyabilirsin.</p><p>Seattle’da ikisini de E ile al ve giriş kapısından in. Peronda ailene yaklaş. E ile sohbeti başlat ve ilerlet.</p><p>Fare serbest kalırsa sürükleyerek etrafına bakabilirsin.</p>')
   menuButton(intro||parentWindow?'Geri':'Devam et',closeWindow)
  }else if(which==='restart'){
   show('train','Yeniden başlat','<h2>Başa dönülsün mü?</h2><p>Bu yolculuk sona erecek ve oyun Whitefish İstasyonu’ndan başlayacak.</p>')
   menuButton('Yeniden başlat',()=>location.reload());menuButton('Vazgeç',closeWindow,true)
  }else{
-  show('pauseIcon',phase==='complete'?'Seattle’a vardın':'Yolculuk duraklatıldı','<svg class="scenery" viewBox="0 0 420 100"><use href="#poster"/></svg><div class="trip">Whitefish → Seattle<span>'+clock()+'</span></div>')
+  show('pauseIcon',arrived&&!inside?'Seattle’a vardın':'Yolculuk duraklatıldı','<svg class="scenery" viewBox="0 0 420 100"><use href="#poster"/></svg><div class="trip">Whitefish → Seattle<span>'+clock()+'</span></div>')
   menuButton('Devam et',resume,false,'play');menuButton('Kontroller',()=>openMenu('guide'),true,'keyboard')
   option('Ses',!muted,on=>{muted=!on;if(master)master.gain.value=muted?0:.46})
   fullOption=menuButton('',toggleFullscreen,true);syncFullscreen()
@@ -56737,13 +56933,17 @@ function closeWindow(){
 $('start').onclick=begin;$('guide').onclick=()=>openMenu('guide')
 document.addEventListener('keydown',e=>{
  if(e.metaKey||e.altKey||e.ctrlKey)return
- if(e.repeat)return
+ if(e.repeat||phase==='fade')return
  let k=e.code,letter=k.replace('Key','')
  if(pause){if(k==='Escape'||letter==='P'||letter==='T'&&pause==='ticket'){e.preventDefault();closeWindow()}return}
  if(intro){if(e.target?.id==='guide'||e.target?.id==='fullView')return;if(k==='Enter'||k==='Space'){e.preventDefault();begin()}return}
  if(k==='Tab'||k.startsWith('Arrow')||k==='Space')e.preventDefault()
  keys.add(k)
  if(letter==='P'||k==='Escape'){openMenu('menu');return}
+ if(inConversation()){
+  if(letter==='E'||k==='Space')advanceLine()
+  return
+ }
  if(sleeping)return
  if(letter==='T'||k==='Tab'){openMenu('ticket');return}
  if(letter==='H'){quietHUD=!quietHUD;updateUI();return}
@@ -56758,13 +56958,13 @@ document.addEventListener('pointerlockchange',()=>{
 })
 document.addEventListener('pointerlockerror',()=>{fallback=true})
 screenEl.addEventListener('mousedown',e=>{
- if(pause||intro)return
+ if(pause||intro||inConversation())return
  dragging=true;lastMouse=[e.clientX,e.clientY]
  if(!document.pointerLockElement&&!fallback)lockMouse()
 })
 window.addEventListener('mouseup',()=>{dragging=false})
 document.addEventListener('mousemove',e=>{
- if(intro||pause||sleeping)return
+ if(intro||pause||sleeping||inConversation())return
  let dx,dy
  if(document.pointerLockElement===screenEl){dx=e.movementX;dy=e.movementY}
  else if(dragging){dx=e.clientX-lastMouse[0];dy=e.clientY-lastMouse[1];lastMouse=[e.clientX,e.clientY]}
@@ -56774,10 +56974,32 @@ document.addEventListener('mousemove',e=>{
 })
 window.addEventListener('blur',()=>{keys.clear();if(!intro&&!pause)openMenu('menu')})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!intro&&!pause)openMenu('menu')})
+function returnToTitle(){
+ intro=true;change('wait');unlockMouse();keys.clear();dragging=hadLock=false
+ arrived=inside=seated=sleeping=quietHUD=false
+ roomNow=crossing=null
+ stop=distance=speed=entrySlide=walkAmount=stepDistance=nap=elapsed=lastSubtitle=nextBird=0
+ lastTie=locationEnd=-1
+ player={...startPose};camera.fov=69;camera.updateProjectionMatrix()
+ train.position.z=-246;entry.position.z=0
+ rooms.forEach(resetRoom);resetBags();board(countdown(waitTime));routeDisplay(0,true)
+ for(const id of ['subtitle','conversation','blackout','shade','overlay','hud'])$(id).hidden=true
+ $('blackout').style.opacity=0;$('title').hidden=false
+ if(master){audio.suspend().catch(()=>{});master.gain.value=muted?0:.46}
+ if(spoken)window.speechSynthesis?.cancel()
+ spoken=false
+ peopleTick(0);advanceDoors(0);view(0);updateLight();updateUI()
+}
 function tick(dt){
+ if(intro)return
  elapsed+=dt
  if(sleeping)sleepTick(dt)
- else{journey(dt);move(dt);peopleTick(dt)}
+ else{
+  journey(dt)
+  if(!inConversation()){move(dt);peopleTick(dt)}
+  familyTick(dt)
+  if(intro)return
+ }
  advanceDoors(dt);handleLuggage();view(dt);updateLight();wave();soundTick();updateUI()
 }
 let lastFrame=0,renderTime=0
@@ -56795,7 +57017,7 @@ function frame(msec){
  }
  renderTime=msec;renderer.render(scene,camera)
 }
-if(camera.aspect<1.59)player.yaw=Math.max(-.135,.234-(1.59-camera.aspect)*.47)
+if(camera.aspect<1.59)player.yaw=startPose.yaw=Math.max(-.135,.234-(1.59-camera.aspect)*.47)
 train.position.z=-246;peopleTick(0)
 view(0);updateLight();renderer.render(scene,camera);$('loading').hidden=true
 requestAnimationFrame(frame)

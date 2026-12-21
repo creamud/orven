@@ -32,7 +32,14 @@ Ekranın ortasındaki nokta, yaklaşarak kullanabileceğin nesneye baktığında
 | Everett, Washington | 21.10 |
 | Seattle, Washington | 21.40 |
 
-Orven kurgusal bir seferdir. Saatler, mesafeler ve araziler oyun için tasarlandı. Perondaki ek bekleme hariç uyumadan yaklaşık 16 dakika sürer. Tren yedi ara durakta 14’er saniye bekler. Seattle’da girişe geri yürü, açık kapıya bakıp **E** ile in.
+Orven kurgusal bir seferdir. Saatler, mesafeler ve araziler oyun için tasarlandı. Perondaki ek bekleme hariç uyumadan yaklaşık 16 dakika sürer. Tren yedi ara durakta 14’er saniye bekler.
+
+### Seattle’da eve dönüş
+
+1. 02 numaralı odada koltuğun yanındaki iki bavulu **E** ile tek tek al. İkisini de zaten taşıyorsan doğrudan çıkışa gidebilirsin.
+2. Girişe dön, açık kapıya bak ve **E** ile in. Eşin ve çocuğun peronda seni bekliyor.
+3. Yanlarına yürü. İkisinden birine bakıp **E** ile sohbeti başlat. Her repliği **E** veya **Boşluk** ile ilerlet.
+4. Son replikten sonra görüntü ve ses yavaşça kaybolur. Oyun **Yolculuğa başla** ekranına döner.
 
 ## Kontroller
 
@@ -54,7 +61,7 @@ Tam ekrana geçmek veya çıkmak için giriş ekranının sağ üstündeki düğ
 | H | Ekran bilgilerini gizle veya göster |
 | P | Duraklat, kontrolleri aç, ses, tam ekran, görüntü kalitesi ve kamera sallantısını ayarla |
 
-Fare kilidi kullanılamadığında sol tuşla sürükle veya yön tuşlarını kullan. İngilizce anonslar cihazda uygun yerel ses varsa oynar. Altyazılar Türkçedir. Diyaloglar, ziyaret geçmişini ve bekleme sürelerini takip eden kurallarla seçilir. Oyun sayfa yenilendiğinde baştan başlar.
+Fare kilidi kullanılamadığında sol tuşla sürükle veya yön tuşlarını kullan. İngilizce anonslar cihazda uygun yerel ses varsa oynar. Altyazılar Türkçedir. Diyaloglar, ziyaret geçmişini ve bekleme sürelerini takip eden kurallarla seçilir. Yeni yolculukta bavullar, odalar ve yolcu tepkileri sıfırlanır.
 
 ## Kaynak kodu
 
@@ -73,7 +80,8 @@ Derleme betiği index.html dosyasını üretir. Paket kurulumu gerekmez. Testler
 | src/landscape.js | Arazi, çam ormanları, göller, gökyüzü, gün ışığı |
 | src/station.js | İstasyonlar ve varış panosu |
 | src/carriage.js | Lokomotif, yataklı vagon, mobilyalar ve perdeler |
-| src/baggage.js | Peronda bavulları alma, taşıma ve odaya bırakma |
+| src/baggage.js | Bavulları perondan alma, odaya bırakma ve geri alma |
+| src/family.js | Seattle’da karşılama, aile modelleri, sohbet ve kapanış |
 | src/people.js | Yolcu modelleri, tepkiler ve ziyaret geçmişi |
 | src/sound.js | Web Audio sesleri ve anonslar |
 | src/journey.js | Yolculuk, hareket, etkileşimler, uyku ve varış |
