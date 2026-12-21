@@ -27,20 +27,36 @@ function vintageCase(b,index){
 }
 luggage.forEach(vintageCase)
 const bagCount=()=>luggage.filter(b=>b.taken).length
-let stowed=false,bagTime=0
+const onRack=()=>luggage.findLast(b=>b.onRack)
+let bagTime=0
+function resetBags(){
+ for(const b of luggage){
+  b.onRack=false;b.taken=false
+  scene.add(b.model);b.model.position.set(b.x,.008,b.z)
+  b.model.scale.setScalar(b.size);b.model.rotation.set(0,b.angle,0)
+  b.model.visible=b.shadow.visible=true
+ }
+}
 function nearestBag(){
  return luggage.filter(b=>!b.taken).sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z))[0]
 }
 function takeBag(b){
- if(!b||inside||b.taken||Math.hypot(b.x-player.x,b.z-player.z)>2.16)return
+ if(!b||b.taken)return
+ if(inside){
+  if(!arrived||roomNow!==home||!b.onRack)return
+  if(seated)stand()
+  b.onRack=false
+ }else if(arrived||Math.hypot(b.x-player.x,b.z-player.z)>2.16)return
+ b.liftY=b.model.position.y;b.liftScale=b.model.scale.x
  b.taken=true;b.lift=elapsed;b.shadow.visible=false
  note(720,274,.18,.16,0,'noise');note(151,98,.15,.19,.055,'triangle')
  note(bagCount()===2?783:587,bagCount()===2?783:587,.06,.41,.095)
 }
 function stowBags(){
- if(!inside||roomNow!==home||bagCount()!==2||stowed)return
- stowed=true;bagTime=elapsed
+ if(!inside||roomNow!==home||bagCount()!==2||arrived)return
+ bagTime=elapsed
  luggage.forEach((b,i)=>{
+  b.taken=false;b.onRack=true
   train.add(b.model);b.model.visible=true;b.model.rotation.set(0,0,0)
   b.model.scale.setScalar(.86*b.size)
   b.model.position.set(.076,.53,home.z-1.436+i*.359)
@@ -50,21 +66,20 @@ function stowBags(){
 }
 function handleLuggage(){
  for(let [i,b] of luggage.entries()){
-  if(!b.taken)continue
-  if(stowed){
+  if(b.onRack){
    const t=ease(.179*i,.32+.179*i,elapsed-bagTime)
    b.model.position.y=.331+.20*(1-t);b.shadow.visible=t>.9
-  }else{
+  }else if(b.taken&&b.model.visible){
    let t=clamp((elapsed-b.lift)/.36)
    b.model.visible=t<1
-   b.model.position.y=.008+smooth(t)*.634
+   b.model.position.y=b.liftY+smooth(t)*.634
    b.model.rotation.z=(i?.15:-.13)*t
-   b.model.scale.setScalar(b.size*(1-ease(.52,1,t)))
+   b.model.scale.setScalar(b.liftScale*(1-ease(.52,1,t)))
   }
  }
 }
 function bagsUI(){
  const count=bagCount()
- $('carrying').hidden=phase==='complete'||stowed||!count
+ $('carrying').hidden=!count
  $('bagNum').textContent=count+' / 2'
 }

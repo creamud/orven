@@ -52,10 +52,11 @@
  <div id="subtitle" hidden></div>
 </div>
 <div id="shade" hidden><time id="sleepTime"></time></div>
+<div id="conversation" role="status" hidden><b id="speaker"></b><p id="words"></p><div id="nextLine"><kbd>E</kbd>Devam et</div></div>
 <div id="overlay" hidden><section id="paper" role="dialog" aria-modal="true" aria-labelledby="caption"></section></div>
 <div id="viewNotice" role="status" hidden></div>
 <div id="loading"><div>İstasyon hazırlanıyor<div class="meter"></div></div></div>
-<div id="grain"></div>
+<div id="grain"></div><div id="blackout" hidden></div>
 <noscript>Oyun için JavaScript'i etkinleştir.</noscript>
 <script>
 window.addEventListener('error',ev=>{let l=document.getElementById('loading');l.hidden=false;l.innerText='Oyun başlatılamadı. WebGL 2 destekli güncel bir tarayıcıda aç.\n'+ev.message+' '+ev.lineno})

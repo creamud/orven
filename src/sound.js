@@ -56,7 +56,7 @@ function soundTick(){
  rumble.g.setTargetAtTime((.063+f*.83)*v,now,.17);air.g.setTargetAtTime((inside?.026+.098*f:.079)*v,now,.18)
  motor.g.setTargetAtTime((f*.092+(inside?.019:0))*v,now,.17);motor.source.frequency.setTargetAtTime(42+f*12,now,.25)
  whine.source.frequency.setTargetAtTime(93+f*120,now,.3);whine.g.setTargetAtTime(.017*f*v,now,.38)
- if(!inside&&elapsed>nextBird){nextBird=elapsed+rnd(3,7);for(let j=0;j<3;j++)note(rnd(2300,3570),rnd(3600,4750),.019,.224,j*.179)}
+ if(!inside&&!arrived&&elapsed>nextBird){nextBird=elapsed+rnd(3,7);for(let j=0;j<3;j++)note(rnd(2300,3570),rnd(3600,4750),.019,.224,j*.179)}
  if(inside&&speed>2&&!sleeping&&Math.floor(distance/18)!==lastTie){
   lastTie=Math.floor(distance/18)
   for(let t of [0,2.6/speed]){

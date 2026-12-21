@@ -105,11 +105,14 @@ function option(label,on,func,values=['Kapalı','Açık']){
  sync()
 }
 function resume(){
+ $('conversation').hidden=phase!=='dialogue'
  pause='';$('overlay').hidden=true;keys.clear()
  if(!intro){lockMouse();audioStart();updateUI()}
 }
 let parentWindow=''
 function openMenu(which){
+ if(phase==='fade')return
+ $('conversation').hidden=true
  if(which==='guide'||which==='restart')parentWindow=pause
  pause=which;fullOption=null;showKeys();keys.clear();dragging=false;unlockMouse()
  audio?.suspend().catch(()=>{})
@@ -128,13 +131,13 @@ function openMenu(which){
   menuButton('Bileti kapat',resume);menuButton('Kontroller',()=>openMenu('guide'),true)
  }else if(which==='guide'){
   let rows=[['W A S D  ·  Shift','Yürü, koltuktan kalk  ·  Hızlan'],['Fare veya yön tuşları','Nişangâhı nesneye çevir'],['R','Baktığın kapıyı aç veya kapat'],['E','Bavul, koltuk, yatak, perde, lamba ve ekran'],['E','Trene bin, in veya komşunun kapısını çal'],['E  ·  Q','Yolcuyla konuş  ·  Hakaret et'],['Z  ·  H','Yakınlaştır  ·  Bilgileri gizle'],['T  ·  P','Bilet  ·  Duraklat']]
-  show('keyboard','Kontroller',rows.map(([k,v])=>'<div class="row"><kbd>'+k+'</kbd><span>'+v+'</span></div>').join('')+'<p>Bir nesneye yaklaşıp baktığında nokta sarıya döner ve kullanabileceğin tuşlar görünür. Açık kapıyı kapatmak için yana kayan kanada bak. Odaya yürüyerek girip çık. Bavulları 02’de koltuğun yanına bırak. Saat 19.10’dan sonra yatağa bakarak uyuyabilirsin.</p><p>Fare serbest kalırsa sürükleyerek etrafına bakabilirsin.</p>')
+  show('keyboard','Kontroller',rows.map(([k,v])=>'<div class="row"><kbd>'+k+'</kbd><span>'+v+'</span></div>').join('')+'<p>Bir nesneye yaklaşıp baktığında nokta sarıya döner ve kullanabileceğin tuşlar görünür. Açık kapıyı kapatmak için yana kayan kanada bak. Odaya yürüyerek girip çık. Bavulları 02’de koltuğun yanına bırak. Saat 19.10’dan sonra yatağa bakarak uyuyabilirsin.</p><p>Seattle’da ikisini de E ile al ve giriş kapısından in. Peronda ailene yaklaş. E ile sohbeti başlat ve ilerlet.</p><p>Fare serbest kalırsa sürükleyerek etrafına bakabilirsin.</p>')
   menuButton(intro||parentWindow?'Geri':'Devam et',closeWindow)
  }else if(which==='restart'){
   show('train','Yeniden başlat','<h2>Başa dönülsün mü?</h2><p>Bu yolculuk sona erecek ve oyun Whitefish İstasyonu’ndan başlayacak.</p>')
   menuButton('Yeniden başlat',()=>location.reload());menuButton('Vazgeç',closeWindow,true)
  }else{
-  show('pauseIcon',phase==='complete'?'Seattle’a vardın':'Yolculuk duraklatıldı','<svg class="scenery" viewBox="0 0 420 100"><use href="#poster"/></svg><div class="trip">Whitefish → Seattle<span>'+clock()+'</span></div>')
+  show('pauseIcon',arrived&&!inside?'Seattle’a vardın':'Yolculuk duraklatıldı','<svg class="scenery" viewBox="0 0 420 100"><use href="#poster"/></svg><div class="trip">Whitefish → Seattle<span>'+clock()+'</span></div>')
   menuButton('Devam et',resume,false,'play');menuButton('Kontroller',()=>openMenu('guide'),true,'keyboard')
   option('Ses',!muted,on=>{muted=!on;if(master)master.gain.value=muted?0:.46})
   fullOption=menuButton('',toggleFullscreen,true);syncFullscreen()
@@ -150,13 +153,17 @@ function closeWindow(){
 $('start').onclick=begin;$('guide').onclick=()=>openMenu('guide')
 document.addEventListener('keydown',e=>{
  if(e.metaKey||e.altKey||e.ctrlKey)return
- if(e.repeat)return
+ if(e.repeat||phase==='fade')return
  let k=e.code,letter=k.replace('Key','')
  if(pause){if(k==='Escape'||letter==='P'||letter==='T'&&pause==='ticket'){e.preventDefault();closeWindow()}return}
  if(intro){if(e.target?.id==='guide'||e.target?.id==='fullView')return;if(k==='Enter'||k==='Space'){e.preventDefault();begin()}return}
  if(k==='Tab'||k.startsWith('Arrow')||k==='Space')e.preventDefault()
  keys.add(k)
  if(letter==='P'||k==='Escape'){openMenu('menu');return}
+ if(inConversation()){
+  if(letter==='E'||k==='Space')advanceLine()
+  return
+ }
  if(sleeping)return
  if(letter==='T'||k==='Tab'){openMenu('ticket');return}
  if(letter==='H'){quietHUD=!quietHUD;updateUI();return}
@@ -171,13 +178,13 @@ document.addEventListener('pointerlockchange',()=>{
 })
 document.addEventListener('pointerlockerror',()=>{fallback=true})
 screenEl.addEventListener('mousedown',e=>{
- if(pause||intro)return
+ if(pause||intro||inConversation())return
  dragging=true;lastMouse=[e.clientX,e.clientY]
  if(!document.pointerLockElement&&!fallback)lockMouse()
 })
 window.addEventListener('mouseup',()=>{dragging=false})
 document.addEventListener('mousemove',e=>{
- if(intro||pause||sleeping)return
+ if(intro||pause||sleeping||inConversation())return
  let dx,dy
  if(document.pointerLockElement===screenEl){dx=e.movementX;dy=e.movementY}
  else if(dragging){dx=e.clientX-lastMouse[0];dy=e.clientY-lastMouse[1];lastMouse=[e.clientX,e.clientY]}
@@ -187,10 +194,32 @@ document.addEventListener('mousemove',e=>{
 })
 window.addEventListener('blur',()=>{keys.clear();if(!intro&&!pause)openMenu('menu')})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!intro&&!pause)openMenu('menu')})
+function returnToTitle(){
+ intro=true;change('wait');unlockMouse();keys.clear();dragging=hadLock=false
+ arrived=inside=seated=sleeping=quietHUD=false
+ roomNow=crossing=null
+ stop=distance=speed=entrySlide=walkAmount=stepDistance=nap=elapsed=lastSubtitle=nextBird=0
+ lastTie=locationEnd=-1
+ player={...startPose};camera.fov=69;camera.updateProjectionMatrix()
+ train.position.z=-246;entry.position.z=0
+ rooms.forEach(resetRoom);resetBags();board(countdown(waitTime));routeDisplay(0,true)
+ for(const id of ['subtitle','conversation','blackout','shade','overlay','hud'])$(id).hidden=true
+ $('blackout').style.opacity=0;$('title').hidden=false
+ if(master){audio.suspend().catch(()=>{});master.gain.value=muted?0:.46}
+ if(spoken)window.speechSynthesis?.cancel()
+ spoken=false
+ peopleTick(0);advanceDoors(0);view(0);updateLight();updateUI()
+}
 function tick(dt){
+ if(intro)return
  elapsed+=dt
  if(sleeping)sleepTick(dt)
- else{journey(dt);move(dt);peopleTick(dt)}
+ else{
+  journey(dt)
+  if(!inConversation()){move(dt);peopleTick(dt)}
+  familyTick(dt)
+  if(intro)return
+ }
  advanceDoors(dt);handleLuggage();view(dt);updateLight();wave();soundTick();updateUI()
 }
 let lastFrame=0,renderTime=0
@@ -208,7 +237,7 @@ function frame(msec){
  }
  renderTime=msec;renderer.render(scene,camera)
 }
-if(camera.aspect<1.59)player.yaw=Math.max(-.135,.234-(1.59-camera.aspect)*.47)
+if(camera.aspect<1.59)player.yaw=startPose.yaw=Math.max(-.135,.234-(1.59-camera.aspect)*.47)
 train.position.z=-246;peopleTick(0)
 view(0);updateLight();renderer.render(scene,camera);$('loading').hidden=true
 requestAnimationFrame(frame)

@@ -1,7 +1,8 @@
 let phase='wait',phaseTime=0,stop=0,inside=false,roomNow=null,seated=false,sleeping=false,nap=0,arrived=false
 let intro=true,pause='',lastSubtitle=0,sway=true,quietHUD=false,stepDistance=0,walkAmount=0,entrySlide=0
 let actions={},keys=new Set()
-let player={x:3.66,z:5.84,y:1.622,yaw:.234,pitch:.054}
+const startPose={x:3.66,z:5.84,y:1.622,yaw:.234,pitch:.054}
+let player={...startPose}
 const waitTime=18,arrivalTime=13,legTime=104,restTime=14,accel=14
 const minutes=()=>stop===terminus?stops[stop].minute:mix(stops[stop].minute,dest().minute,clamp((distance-stops[stop].at)/(dest().at-stops[stop].at)))
 const clock=()=>pad(minutes()/60)+'.'+pad(minutes()%60)
@@ -91,8 +92,8 @@ function journey(dt){
   if(old<restTime-2&&phaseTime>=restTime-2&&!sleeping)chime()
   if(phaseTime>=restTime)startLeg()
  }
- if(inside||phase==='board'||phase==='complete')train.position.z=distance
- let doorOpen=phase==='board'||phase==='dispatch'&&phaseTime<3||phase==='end'||phase==='complete'
+ if(inside||phase==='board'||arrived)train.position.z=distance
+ let doorOpen=phase==='board'||phase==='dispatch'&&phaseTime<3||arrived
  entrySlide=damp(entrySlide,doorOpen?1:0,5.55,dt);entry.position.z=entrySlide*1.129
  if(elapsed>lastSubtitle)$('subtitle').hidden=true
 }
@@ -113,7 +114,7 @@ function sleep(){
 function wake(){
  sleeping=false;$('shade').hidden=true;stand()
  player.yaw=1.975;player.pitch=-.091
- subtitle('Kompartıman 02',arrived?'Seattle’a vardın. İstediğin zaman inebilirsin.':'Uyandın. Seattle’a az kaldı.',4)
+ subtitle('Kompartıman 02',arrived?'Seattle’a vardın. Bavullarını alıp ön kapıdan in.':'Uyandın. Seattle’a az kaldı.',4)
 }
 let sleepFrom=0,sleepUntil=0
 function showSleepTime(min){
@@ -146,10 +147,10 @@ function door(r){
  if(!r.own&&r.open&&r.person){r.person.attention=elapsed+3.7;if(r.invited<=elapsed)reply(r,r.visits?'Yine mi?':'Efendim? Yanlış kapı olabilir mi?',2.4)}
 }
 function disembark(){
- if(!arrived||!inside)return
+ if(!arrived||!inside||bagCount()!==2)return
  inside=false;roomNow=null;seated=false
- player.x=2.667;player.z=1.94;player.yaw=-.615;player.pitch=.081;keys.clear()
- change('complete');chime();subtitle('Seattle  /  Washington','Son durağa ulaştın. Yolculuk tamamlandı.',5.5)
+ player.x=2.667;player.z=familyZ;player.yaw=-PI/2;player.pitch=-.156;keys.clear()
+ change('reunion');chime();subtitle('Çocuğun','İşte geldi! Buradayız, buradayız!',3)
 }
 function updateRoom(){
  let r=player.x<.549&&player.z>.77?nearest():null
@@ -160,8 +161,9 @@ function updateRoom(){
 function canMove(x,z){
  if(!inside){
   if(x<2.076||x>7.655||z< -37||z>37)return false
-  if(phase!=='complete'&&luggage.some(b=>!b.taken&&Math.abs(x-b.x)<.465&&Math.abs(z-b.z)<.356))return false
-  return !stationSolids[phase==='complete'?terminus:0].some(([a,b,c,d])=>x>a-.156&&x<b+.156&&z>c-.156&&z<d+.156)
+  if(arrived&&family.some(a=>Math.hypot(x-a.root.position.x,z-a.root.position.z)<.47))return false
+  if(!arrived&&luggage.some(b=>!b.taken&&Math.abs(x-b.x)<.465&&Math.abs(z-b.z)<.356))return false
+  return !stationSolids[arrived?terminus:0].some(([a,b,c,d])=>x>a-.156&&x<b+.156&&z>c-.156&&z<d+.156)
  }
  if(z<-.414||z>18.311||x< -1.272||x>1.292)return false
  if(z<.502)return true
@@ -200,9 +202,9 @@ function view(dt){
  let roll=trainMotion*(.0028*Math.sin(elapsed*2.88)+.0012*Math.cos(distance*.421))
  let swayX=.012*Math.sin(elapsed*3.27)*trainMotion
  let bounce=.004*Math.sin(distance*.577)*trainMotion+.02*Math.sin(2*cycle)*walking
- camera.position.set(p.x+swayX,p.y+bounce+.0028*Math.sin(elapsed*1.93),p.z+(inside?train.position.z:phase==='complete'?routeLength:0))
+ camera.position.set(p.x+swayX,p.y+bounce+.0028*Math.sin(elapsed*1.93),p.z+(inside?train.position.z:arrived?routeLength:0))
  camera.rotation.set(p.pitch+roll*.54,p.yaw,roll+.008*walking*Math.sin(cycle),'YXZ')
- let fov=keys.has('KeyZ')?44:seated?73:69
+ let fov=inConversation()?clamp(72/camera.aspect,47,94):keys.has('KeyZ')?44:seated?73:69
  let v=damp(camera.fov,fov,8,dt)
  if(Math.abs(v-camera.fov)>.001){camera.fov=v;camera.updateProjectionMatrix()}
  camera.updateMatrixWorld()
@@ -223,12 +225,15 @@ function marker(x,y,z,label){
 function updateUI(){
  let task='',detail='',p=player
  actions={};$('marker').hidden=true
- $('hud').hidden=intro||!!pause||sleeping||quietHUD
- if(intro||pause||sleeping){aimed=null;showKeys();return}
+ const inactive=intro||!!pause||sleeping||inConversation()
+ $('hud').hidden=inactive||quietHUD
+ if(inactive){aimed=null;showKeys();return}
  bagsUI();bindFocus()
  if(!inside){
-  if(phase==='complete'){
-   task='Seattle, WA';detail='Yolculuk tamamlandı  ·  '+clock()
+  if(arrived){
+   task='Ailenle buluş';detail='Seattle  ·  Peron 1'
+   const d=Math.hypot(p.x-familyX,p.z-familyZ)
+   if(!aimed)marker(familyX,1.96,routeLength+familyZ,d>2.35?'Ailen  ·  '+Math.ceil(d)+' m':'Eşine veya çocuğuna bak')
   }else if(bagCount()<2){
    let b=nearestBag(),meters=Math.hypot(p.x-b.x,p.z-b.z)
    task=bagCount()?'İkinci bavulu al':'Bavullarını al'
@@ -246,11 +251,18 @@ function updateUI(){
   let next=dest(),here=roomNow
   task=arrived?'Seattle’da trenden in':phase==='stop'?stops[stop].name+' istasyonu':'Sonraki durak  ·  '+next.name
   detail=arrived?'Girişe dön ve açık kapıya bak':phase==='stop'?'Kalkış  '+countdown(restTime-phaseTime):'Seattle yönü  ·  '+next.time+'  varış'
-  if(arrived&&!here&&aimed?.kind!=='threshold'){
+  if(arrived&&onRack()){
+   task=bagCount()?'Son bavulunu al':'Bavullarını al'
+   detail=here===home?'Koltuğun yanındaki rafa bak':'Bavulların 02 numaralı odada'
+   if(here===home){
+    const pos=onRack().model.position
+    if(!actions.E)marker(pos.x,1.1,train.position.z+pos.z,'Bavul')
+   }else marker(.795,1.65,home.z+train.position.z,'ODA 02')
+  }else if(arrived&&aimed?.kind!=='threshold'){
    if(p.z>1.58)marker(1.107,1.58,train.position.z,'ÇIKIŞ')
    else marker(1.622,1.62,train.position.z,'ÇIKIŞ')
   }
-  if(!stowed&&!arrived){
+  if(!onRack()&&!arrived){
    task=here===home?'Bavullarını bırak':'Bavullarını 02’ye götür'
    detail=here===home?'Koltuğa veya yanındaki rafa bak':'Yataklı vagon 04  ·  Özel oda'
    if(!here&&!aimed&&Math.abs(p.z-home.z)>.94)marker(.795,1.65,home.z+train.position.z,'ODA 02')

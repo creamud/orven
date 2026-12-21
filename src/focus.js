@@ -3,11 +3,11 @@ const picker=new T.Raycaster(), center=new T.Vector2(), contacts=[]
 const entrancePanel=new T.Mesh(new T.PlaneGeometry(.96,2.16),flat(0xffffff,{side:T.DoubleSide}))
 entrancePanel.rotation.y=PI/2
 entrancePanel.focus={kind:'threshold'}
-const reach={lamp:1.88,curtain:2.02,bed:2.14,seat:2.06,bag:2.53,rack:2.2,person:2.12,door:1.58,screen:2.15,threshold:2.3}
+const reach={family:2.35,lamp:1.88,curtain:2.02,bed:2.14,seat:2.06,bag:2.53,rack:2.2,person:2.12,door:1.58,screen:2.15,threshold:2.3}
 let aimed=null
 function nearestSurface(){
- if(intro||pause||sleeping||crossing||phase==='complete')return null
- if(!inside&&bagCount()===2&&phase!=='board')return null
+ if(intro||pause||sleeping||crossing||inConversation())return null
+ if(!inside&&!arrived&&bagCount()===2&&phase!=='board')return null
  picker.setFromCamera(center,camera);picker.near=.032;picker.far=2.54
  contacts.length=0
  const check=o=>{
@@ -23,7 +23,7 @@ function nearestSurface(){
  if(inside||phase==='board')trace(train)
  if(!inside){
   for(const bag of luggage)if(!bag.taken)trace(bag.model)
-  trace(stationGroups[0])
+  trace(stationGroups[arrived?terminus:0])
  }
  if((phase==='board'||phase==='end')&&entrySlide>.94){
   entrancePanel.position.set(1.63,1.095,train.position.z+.016)
@@ -37,12 +37,15 @@ function nearestSurface(){
  const hit=o?.focus
  if(!hit||first.distance>reach[hit.kind])return null
  if(hit.kind==='threshold')return (inside?arrived&&!roomNow:bagCount()===2)?hit:null
+ if(!inside&&arrived)return hit.kind==='family'?hit:null
+ if(inside&&hit.kind==='bag')return arrived&&roomNow===home&&hit.bag.onRack?hit:null
  if(!inside)return hit.kind==='bag'&&!hit.bag.taken&&Math.hypot(hit.bag.x-player.x,hit.bag.z-player.z)<=2.16?hit:null
  if(hit.kind==='screen')return hit
  if(hit.kind==='door')return (!roomNow||roomNow===hit.room)&&!seated?hit:null
  if(!roomNow||hit.room!==roomNow)return null
  if(hit.kind==='person')return hit
- if(!roomNow.own||hit.kind==='rack'&&stowed)return null
+ if(!roomNow.own)return null
+ if(hit.kind==='rack'&&arrived!==!!onRack())return null
  return hit
 }
 // Only bindings from the current ray hit may produce a keycap.
@@ -81,19 +84,26 @@ function bindFocus(){
   break
  case 'seat':
   if(seated)bind('E','Ayağa kalk',stand)
-  else if(stowed)bind('E','Otur',sit)
+  else if(arrived||onRack())bind('E','Otur',sit)
   else bind('E','Bavulları bırak',stowBags)
   break
- case 'rack':bind('E','Bavulları bırak',stowBags);break
+ case 'rack':
+  if(arrived)bind('E','Bavulu al',()=>takeBag(onRack()))
+  else bind('E','Bavulları bırak',stowBags)
+  break
  case 'bed':
-  if(stowed)bind('E',minutes()<1150?'Uyku saatini öğren':arrived?'Kestir':'Seattle’a kadar uyu',sleep)
+  if(!arrived&&onRack())bind('E',minutes()<1150?'Uyku saatini öğren':'Seattle’a kadar uyu',sleep)
   break
  case 'screen':bind('E','Durakları incele',()=>openMenu('ticket'));break
  case 'bag':{
   const target=aimed.bag
   bind('E','Bavulu al',()=>takeBag(target));break
  }
- case 'threshold':bind('E',inside?'Trenden in':'Trene bin',inside?disembark:boardTrain);break
+ case 'threshold':
+  if(inside&&onRack())bind('E','Bavulların 02’de',()=>subtitle('Oda 02','Önce koltuğun yanındaki raftan bavullarını al.'))
+  else bind('E',inside?'Trenden in':'Trene bin',inside?disembark:boardTrain)
+  break
+ case 'family':bind('E','Ailenle konuş',beginConversation);break
  case 'person':
   bind('E','Konuş',()=>answer(r,false))
   bind('Q','Hakaret et',()=>answer(r,true))

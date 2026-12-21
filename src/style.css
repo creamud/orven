@@ -113,3 +113,9 @@ kbd{display:inline-block;font:600 12px var(--mono);text-align:center;min-width:2
 }
 @media(max-width:540px){.launch{gap:10px}#start{font-size:20px;padding:0 15px}.twinkle{display:none}.row>span{font-size:14px}}
 @media(prefers-reduced-motion:reduce){button,#paper,.meter{transition:none;animation:none}}
+#conversation{position:fixed;bottom:5%;left:50%;transform:translateX(-50%);width:min(585px,91vw);background:var(--paper);border:var(--rule);box-shadow:var(--depth);border-radius:12px 12px 12px 2px;padding:18px 22px 16px;pointer-events:none}
+#speaker{position:absolute;top:-16px;left:17px;border:var(--rule);background:var(--yellow);padding:5px 14px;border-radius:5px;font:700 14px var(--letter)}
+#words{margin:5px 0 0;font:500 clamp(16px,2.2vh,20px)/1.4 "Avenir Next","Trebuchet MS",sans-serif}
+#nextLine{margin-top:8px;text-align:right;font-size:14px}
+#nextLine kbd{background:var(--yellow);margin-right:7px}
+#blackout{position:fixed;inset:0;background:#000;opacity:0}

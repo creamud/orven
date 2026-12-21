@@ -226,9 +226,16 @@ function postcard(){
  })})
 }
 const poster=postcard()
+function resetRoom(r){
+ Object.assign(r,{open:false,fraction:0,drawn:false,closed:0,lamp:true,locked:0,knocks:0,
+  anger:0,visits:0,invited:0,closeAt:0,knockAfter:0,since:0,warned:0,spoken:false,
+  apologized:false,insults:0,nextLine:0,lastRude:false,friendly:false,report:0,remove:0})
+ if(r.person)Object.assign(r.person,{talking:0,gesture:0,attention:0})
+}
 function makeRoom(i){
  let z=2.5+i*3.59,g=group(train,0,0,z),own=i===1
- let r={z,i,own,door:group(train,.573,0,z),open:false,fraction:0,locked:0,knocks:0,anger:0,visits:0,invited:0,lamp:true,curtains:[],closed:0}
+ let r={z,i,own,door:group(train,.573,0,z),curtains:[]}
+ resetRoom(r)
  rooms.push(r);r.door.focus={kind:'door',room:r}
  for(let k of [-1,1]){
   box(g,wood,.566,1.203,k*1.132,k<0?.039:.113,2.418,1.324)
@@ -344,4 +351,8 @@ function advanceDoors(dt){
  light.intensity=nearby.lamp?2.4+night*1.42:.15
  lamps[1].position.set(.724,2.215,player.z+train.position.z+.18)
  lamps[1].intensity=inside?2.2+night*1.14:.1
+ if(arrived&&!inside){
+  light.position.set(familyX-1.44,2.47,routeLength+familyZ-.61);light.intensity=7
+  lamps[1].position.set(familyX+.65,2.95,routeLength+familyZ+.93);lamps[1].intensity=5
+ }
 }
